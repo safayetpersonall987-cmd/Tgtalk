@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TG Talk</title>
+<style>
+body{font-family:sans-serif;background:#111;color:#eee;max-width:480px;margin:auto;padding:12px}
+select,button,input{padding:10px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px;border:0}
+button{background:#2e7d32;color:#fff}
+#log{height:300px;overflow:auto;background:#1c1c1c;padding:8px;border-radius:8px}
+#chat{display:none}
+footer{margin-top:20px;font-size:12px;color:#888;text-align:center}
+</style></head><body>
+<h1>TG Talk</h1>
+<p>অনলাইনে আছে: <b id="n">0</b></p>
+<div id="setup">
+<select id="tag"><option>TGBHS</option><option>TGGHS</option></select>
+<select id="me"><option value="male">আমি ছেলে</option><option value="female">আমি মেয়ে</option></select>
+<select id="want"><option value="any">যে কেউ</option><option value="male">ছেলে</option><option value="female">মেয়ে</option></select>
+<button onclick="start()">চ্যাট শুরু করো</button>
+</div>
+<div id="chat">
+<p id="status"></p><div id="log"></div>
+<input id="box" placeholder="মেসেজ লেখো" onkeydown="if(event.key==='Enter')send()">
+<button onclick="send()">পাঠাও</button>
+<button style="background:#555" onclick="next()">পরের জন</button>
+<button style="background:#b71c1c" onclick="ws.send(JSON.stringify({type:'report'}));alert('রিপোর্ট হয়েছে')">রিপোর্ট</button>
+</div>
+<footer>&copy; TG Talk. All rights reserved.<br>Created by Safayet, TGBHS 28</footer>
+<script>
+const ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+const $ = id => document.getElementById(id);
+function add(t){const d=document.createElement('div');d.textContent=t;$('log').appendChild(d);$('log').scrollTop=1e9}
+ws.onmessage = e => {
+  const m = JSON.parse(e.data);
+  if (m.type==='online') $('n').textContent=m.n;
+  if (m.type==='matched') {$('status').textContent='সংযুক্ত: '+m.tag+' থেকে একজন';add('--- চ্যাট শুরু ---')}
+  if (m.type==='text') add('অচেনা: '+m.text);
+  if (m.type==='left') {$('status').textContent='সে চলে গেছে';add('--- শেষ ---')}
+};
+function start(){
+  $('setup').style.display='none';$('chat').style.display='block';$('log').innerHTML='';
+  $('status').textContent='কাউকে খোঁজা হচ্ছে...';
+  ws.send(JSON.stringify({type:'start',tag:$('tag').value,me:$('me').value,want:$('want').value}));
+}
+function send(){const t=$('box').value.trim();if(!t)return;ws.send(JSON.stringify({type:'text',text:t}));add('আমি: '+t);$('box').value=''}
+function next(){ws.send(JSON.stringify({type:'leave'}));start()}
+</script></body></html>
