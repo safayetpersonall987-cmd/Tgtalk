@@ -1,47 +1,350 @@
-<!DOCTYPE html>
-<html lang="bn"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TG Talk</title>
-<style>
-body{font-family:sans-serif;background:#111;color:#eee;max-width:480px;margin:auto;padding:12px}
-select,button,input{padding:10px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px;border:0}
-button{background:#2e7d32;color:#fff}
-#log{height:300px;overflow:auto;background:#1c1c1c;padding:8px;border-radius:8px}
-#chat{display:none}
-footer{margin-top:20px;font-size:12px;color:#888;text-align:center}
-</style></head><body>
-<h1>TG Talk</h1>
-<p>অনলাইনে আছে: <b id="n">0</b></p>
-<div id="setup">
-<select id="tag"><option>TGBHS</option><option>TGGHS</option></select>
-<select id="me"><option value="male">আমি ছেলে</option><option value="female">আমি মেয়ে</option></select>
-<select id="want"><option value="any">যে কেউ</option><option value="male">ছেলে</option><option value="female">মেয়ে</option></select>
-<button onclick="start()">চ্যাট শুরু করো</button>
-</div>
-<div id="chat">
-<p id="status"></p><div id="log"></div>
-<input id="box" placeholder="মেসেজ লেখো" onkeydown="if(event.key==='Enter')send()">
-<button onclick="send()">পাঠাও</button>
-<button style="background:#555" onclick="next()">পরের জন</button>
-<button style="background:#b71c1c" onclick="ws.send(JSON.stringify({type:'report'}));alert('রিপোর্ট হয়েছে')">রিপোর্ট</button>
-</div>
-<footer>&copy; TG Talk. All rights reserved.<br>Created by Safayet, TGBHS 28</footer>
-<script>
-const ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
-const $ = id => document.getElementById(id);
-function add(t){const d=document.createElement('div');d.textContent=t;$('log').appendChild(d);$('log').scrollTop=1e9}
-ws.onmessage = e => {
-  const m = JSON.parse(e.data);
-  if (m.type==='online') $('n').textContent=m.n;
-  if (m.type==='matched') {$('status').textContent='সংযুক্ত: '+m.tag+' থেকে একজন';add('--- চ্যাট শুরু ---')}
-  if (m.type==='text') add('অচেনা: '+m.text);
-  if (m.type==='left') {$('status').textContent='সে চলে গেছে';add('--- শেষ ---')}
-};
-function start(){
-  $('setup').style.display='none';$('chat').style.display='block';$('log').innerHTML='';
-  $('status').textContent='কাউকে খোঁজা হচ্ছে...';
-  ws.send(JSON.stringify({type:'start',tag:$('tag').value,me:$('me').value,want:$('want').value}));
-}
-function send(){const t=$('box').value.trim();if(!t)return;ws.send(JSON.stringify({type:'text',text:t}));add('আমি: '+t);$('box').value=''}
-function next(){ws.send(JSON.stringify({type:'leave'}));start()}
-</script></body></html>
+<!doctype html>
+<html lang="bn" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TgTalk — Thakurgaon</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <style>
+    :root {
+      --bg: #f4f3ff;
+      --dot: rgba(91, 75, 214, 0.16);
+      --card: #ffffff;
+      --text: #151426;
+      --muted: #65637a;
+      --primary: #5741d9;
+      --primary-soft: #eae7ff;
+      --bubble-in: #f1f0fa;
+      --border: rgba(21, 20, 38, 0.08);
+      --pill: #ffffff;
+    }
+    [data-theme="dark"] {
+      --bg: #11111a;
+      --dot: rgba(162, 148, 255, 0.12);
+      --card: #1a1a27;
+      --text: #f3f2ff;
+      --muted: #a2a0b8;
+      --primary: #7460f0;
+      --primary-soft: #262342;
+      --bubble-in: #252436;
+      --border: rgba(255, 255, 255, 0.1);
+      --pill: #202030;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1.4px, transparent 1.4px);
+      background-size: 20px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 14px 28px;
+    }
+    .topbar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--pill);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .topic-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--pill);
+      color: #f4b400;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 24px 22px;
+      box-shadow: 0 14px 36px rgba(21, 20, 38, 0.08);
+    }
+    .hidden { display: none !important; }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .logo-img {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--primary);
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .sub { color: var(--muted); font-size: 13px; margin: 0 0 6px; }
+    .brand { font-size: 34px; font-weight: 800; color: var(--primary); margin: 0; line-height: 1.1; }
+    .school-tag { font-weight: 700; margin: 8px 0 10px; font-size: 15px; }
+    .headline { font-size: 22px; font-weight: 800; margin: 0 0 6px; }
+    .online-row { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; font-size: 14px; color: var(--muted); }
+    .dot-green { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; display: inline-block; }
+    select, input[type="text"] {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bubble-in);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    .btn-primary {
+      width: 100%;
+      margin-top: 12px;
+      padding: 14px;
+      border: 0;
+      border-radius: 16px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .features { list-style: none; padding: 16px 0 8px; margin: 16px 0 0; border-top: 1px solid var(--border); font-size: 14px; }
+    .features li { margin: 8px 0; }
+    .disclaimer { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.5; }
+    .rule-row { display: grid; grid-template-columns: 86px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .rule-key { color: var(--primary); font-weight: 700; }
+    .chat-wrap { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px; }
+    .chat-head {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; position: relative;
+    }
+    .menu-pop {
+      position: absolute; right: 12px; top: 58px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 4px; z-index: 20;
+    }
+    .menu-pop button { background: transparent; border: 0; color: var(--text); padding: 8px 12px; text-align: left; border-radius: 10px; cursor: pointer; }
+    .menu-pop button:hover { background: var(--bubble-in); }
+    .log {
+      min-height: 360px; max-height: 58vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px;
+    }
+    .sys { align-self: center; background: var(--primary-soft); color: var(--text); font-size: 12px; padding: 6px 14px; border-radius: 999px; text-align: center; }
+    .msg { max-width: 78%; padding: 10px 14px; border-radius: 18px; font-size: 14px; word-break: break-word; }
+    .msg.in { align-self: flex-start; background: var(--bubble-in); color: var(--text); }
+    .msg.out { align-self: flex-end; background: var(--primary); color: #fff; }
+    .composer { display: flex; gap: 8px; align-items: center; background: var(--card); padding: 8px; border-radius: 999px; border: 1px solid var(--border); }
+    .btn-next { background: #151426; color: #fff; border: 0; border-radius: 999px; padding: 11px 16px; font-weight: 700; cursor: pointer; }
+    .btn-send { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--primary); color: #fff; font-size: 16px; cursor: pointer; }
+    footer { margin-top: 18px; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    footer a { color: var(--primary); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button class="pill-btn" id="langBtn" type="button">English</button>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Theme">☾</button>
+  </div>
+
+  <!-- Home Screen -->
+  <section class="card" id="homeView">
+    <div class="brand-row">
+      <img src="/logo.png" alt="TgTalk Logo" class="logo-img" />
+      <div>
+        <p class="sub" id="welcomeText" style="margin:0;">Welcome to our website</p>
+        <h1 class="brand">TgTalk</h1>
+      </div>
+    </div>
+    <div class="school-tag" id="schoolText">Only For Students Of Thakurgaon</div>
+    <h2 class="headline" id="heroTitle">অচেনা কারও সাথে এখনই কথা বলো।</h2>
+    <p class="sub" id="heroSub">শুধু টেক্সট। কোনো সাইনআপ নেই।</p>
+    <div class="online-row">
+      <span class="dot-green"></span>
+      <span><strong id="onlineCount">0</strong> <span id="onlineLabel">জন এখন অনলাইনে</span></span>
+    </div>
+    <select id="tagSelect">
+      <option value="TGBHS">TGBHS</option>
+      <option value="TGGHS">TGGHS</option>
+      <option value="CPSC">CPSC</option>
+      <option value="EPC">EPC</option>
+      <option value="OTHER">Other School / College</option>
+    </select>
+    <button class="btn-primary" id="openRulesBtn" type="button">চ্যাট শুরু করো</button>
+    <ul class="features">
+      <li id="f1">✓ সাইনআপ বা প্রোফাইল লাগে না</li>
+      <li id="f2">✓ চ্যাট সেভ করা হয় না</li>
+      <li id="f3">✓ যেকোনো সময় Report ও Block</li>
+    </ul>
+    <p class="disclaimer" id="discText">
+      নিজের নাম, ফোন নম্বর, ঠিকানা বা ছবি দিও না। খারাপ কিছু হলে Report করো আর বড় কাউকে জানাও। রিপোর্ট হওয়া ইউজারের শেষ কয়েকটা মেসেজ অ্যাডমিন দেখার জন্য রাখা হয়।
+    </p>
+  </section>
+
+  <!-- Rules Screen -->
+  <section class="card hidden" id="rulesView">
+    <button class="pill-btn" id="backBtn" type="button" style="padding:4px 10px;border:0;background:none;">&lt; পেছনে</button>
+    <h2 class="headline" style="margin-top:8px;">শুরু করার আগে</h2>
+
+    <div class="rule-row"><span class="rule-key">সম্মান</span><span>গালি, হুমকি বা বুলিং করা যাবে না।</span></div>
+    <div class="rule-row"><span class="rule-key">ভদ্রতা</span><span>অশ্লীল কিছু পাঠানো বা চাওয়া যাবে না।</span></div>
+    <div class="rule-row"><span class="rule-key">গোপনীয়তা</span><span>ফোন নম্বর, লিংক বা সোশ্যাল আইডি দেওয়া যাবে না।</span></div>
+    <div class="rule-row"><span class="rule-key">নিরাপত্তা</span><span>কারও সাথে দেখা করতে যেও না। খারাপ লাগলে বড় কাউকে জানাও।</span></div>
+    <div class="rule-row"><span class="rule-key">বিজ্ঞাপন নয়</span><span>প্রচার, বিক্রি বা প্রতারণা করা যাবে না।</span></div>
+    <div class="rule-row"><span class="rule-key">স্প্যাম নয়</span><span>একই মেসেজ বারবার পাঠানো বা ফ্লাডিং করা যাবে না।</span></div>
+    <div class="rule-row"><span class="rule-key">ছদ্মবেশ নয়</span><span>শিক্ষক, অ্যাডমিন বা অন্য কারও পরিচয় দিয়ে বিভ্রান্ত করা যাবে না।</span></div>
+    <div class="rule-row"><span class="rule-key">রিপোর্ট</span><span>নিয়ম ভাঙলে Report ও Block করো; রিপোর্ট হলে শেষ কয়েকটা মেসেজ অ্যাডমিন দেখতে পারেন।</span></div>
+    <div class="rule-row"><span class="rule-key">সহায়তা</span><span>কারও কোনো সমস্যা হলে admin-এর সাথে যোগাযোগ করুন।</span></div>
+
+    <p class="sub" style="margin:14px 0 8px;font-weight:700;color:var(--text);">কী নিয়ে কথা বলতে চাও?</p>
+    <div id="topicGroup" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+      <button type="button" class="pill-btn topic-btn active" data-topic="Study">📚 Study</button>
+      <button type="button" class="pill-btn topic-btn" data-topic="English">🗣️ English</button>
+    </div>
+
+    <label style="display:flex;gap:10px;align-items:center;margin:12px 0 8px;font-size:14px;">
+      <input type="checkbox" id="acceptRules" />
+      <span>আমি এই নিয়মগুলো মেনে চলবো</span>
+    </label>
+    <button class="btn-primary" id="startChatBtn" type="button" disabled>চ্যাট শুরু করো</button>
+  </section>
+
+  <!-- Chat Screen -->
+  <section class="chat-wrap hidden" id="chatView">
+    <div class="chat-head">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <img src="/logo.png" alt="TgTalk" style="width:36px;height:36px;border-radius:50%;object-fit:cover;" />
+        <div>
+          <div style="font-weight:800;" id="statusTitle">সংযুক্ত</div>
+          <div class="sub" style="margin:0;"><span class="dot-green" style="width:8px;height:8px;"></span> <span id="chatOnline">0 online</span></div>
+        </div>
+      </div>
+      <button class="icon-btn" id="menuBtn" type="button" style="width:36px;height:36px;color:var(--text);">⋮</button>
+      <div class="menu-pop hidden" id="menuPop">
+        <button id="reportBtn" type="button">Report</button>
+        <button id="leaveBtn" type="button">Leave Chat</button>
+      </div>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="composer">
+      <button class="btn-next" id="nextBtn" type="button">Next</button>
+      <input type="text" id="msgInput" placeholder="মেসেজ লেখো" style="background:transparent;border:0;padding:8px 6px;" />
+      <button class="btn-send" id="sendBtn" type="button">➤</button>
+    </div>
+  </section>
+
+  <footer>
+    কারও কোনো সমস্যা হলে <a href="https://instagram.com/_shafayet_0" target="_blank" rel="noopener">admin-এর সাথে যোগাযোগ করুন</a>।<br />
+    © TG Talk. All rights reserved.<br />
+    Created by _shafayet_0
+  </footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}`);
+    let matched = false;
+    let lang = 'bn';
+    let selectedTopic = 'Study';
+
+    const addSys = (t) => { const d = document.createElement('div'); d.className = 'sys'; d.textContent = t; $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; };
+    const addMsg = (t, side) => { const d = document.createElement('div'); d.className = `msg ${side}`; d.textContent = t; $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; };
+
+    document.querySelectorAll('.topic-btn').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('.topic-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedTopic = btn.dataset.topic;
+      };
+    });
+
+    ws.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.type === 'online') {
+        $('onlineCount').textContent = m.n;
+        $('chatOnline').textContent = `${m.n} online`;
+      } else if (m.type === 'matched') {
+        matched = true;
+        $('statusTitle').textContent = 'সংযুক্ত';
+        addSys('একজন অচেনা মানুষের সাথে চ্যাট করছো। Hi বলো!');
+      } else if (m.type === 'text') {
+        addMsg(m.text, 'in');
+      } else if (m.type === 'left') {
+        matched = false;
+        $('statusTitle').textContent = 'ডিসকানেক্টেড';
+        addSys('অন্যজন চ্যাট ছেড়ে চলে গেছে। Next চাপো।');
+      }
+    };
+
+    const startMatch = () => {
+      matched = false;
+      $('log').innerHTML = '';
+      $('homeView').classList.add('hidden');
+      $('rulesView').classList.add('hidden');
+      $('chatView').classList.remove('hidden');
+      $('statusTitle').textContent = 'খুঁজছে...';
+      addSys('একজন ম্যাচ খোঁজা হচ্ছে...');
+      ws.send(JSON.stringify({ type: 'start', me: 'any', want: 'any', tag: $('tagSelect').value, topic: selectedTopic }));
+    };
+
+    $('openRulesBtn').onclick = () => { $('homeView').classList.add('hidden'); $('rulesView').classList.remove('hidden'); };
+    $('backBtn').onclick = () => { $('rulesView').classList.add('hidden'); $('homeView').classList.remove('hidden'); };
+    $('acceptRules').onchange = (e) => { $('startChatBtn').disabled = !e.target.checked; };
+    $('startChatBtn').onclick = startMatch;
+    $('nextBtn').onclick = () => { ws.send(JSON.stringify({ type: 'leave' })); startMatch(); };
+
+    const sendText = () => {
+      const t = $('msgInput').value.trim();
+      if (!t || !matched) return;
+      ws.send(JSON.stringify({ type: 'text', text: t }));
+      addMsg(t, 'out');
+      $('msgInput').value = '';
+    };
+    $('sendBtn').onclick = sendText;
+    $('msgInput').onkeydown = (e) => { if (e.key === 'Enter') sendText(); };
+
+    $('menuBtn').onclick = () => $('menuPop').classList.toggle('hidden');
+    $('reportBtn').onclick = () => {
+      ws.send(JSON.stringify({ type: 'report' }));
+      $('menuPop').classList.add('hidden');
+      addSys('রিপোর্ট পাঠানো হয়েছে।');
+    };
+    $('leaveBtn').onclick = () => {
+      ws.send(JSON.stringify({ type: 'leave' }));
+      $('menuPop').classList.add('hidden');
+      $('chatView').classList.add('hidden');
+      $('homeView').classList.remove('hidden');
+    };
+
+    $('themeBtn').onclick = () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      $('themeBtn').textContent = next === 'dark' ? '☀' : '☾';
+    };
+
+    $('langBtn').onclick = () => {
+      lang = lang === 'bn' ? 'en' : 'bn';
+      $('langBtn').textContent = lang === 'bn' ? 'English' : 'বাংলা';
+      $('heroTitle').textContent = lang === 'bn' ? 'অচেনা কারও সাথে এখনই কথা বলো।' : 'Talk to a stranger right now.';
+      $('openRulesBtn').textContent = lang === 'bn' ? 'চ্যাট শুরু করো' : 'Start Chat';
+      $('startChatBtn').textContent = lang === 'bn' ? 'চ্যাট শুরু করো' : 'Start Chat';
+      $('msgInput').placeholder = lang === 'bn' ? 'মেসেজ লেখো' : 'Type a message';
+    };
+  </script>
+</body>
+</html>
